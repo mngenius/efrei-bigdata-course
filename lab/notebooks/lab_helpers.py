@@ -324,3 +324,214 @@ def lab3_time(fn, runs=3):
             raise NotImplementedError("A TODO is still `...`: replace it")
         best = took if best is None else min(best, took)
     return round(best, 2)
+
+
+# ---------------------------------------------------------------------------
+# Lab 4: Bronze / Silver / Gold with Delta (controlled order events)
+# ---------------------------------------------------------------------------
+LAB4 = f"{LAKE}/lab4"
+_LAB4_CATEGORIES = ["books", "games", "home", "sport", "toys", "music"]
+
+
+def lab4_reset(spark):
+    """Stop queries and start from an empty /data/lab4."""
+    stop_all(spark)
+    spark.catalog.clearCache()
+    shutil.rmtree(LAB4, ignore_errors=True)
+    Path(LAB4).mkdir(parents=True)
+
+
+def _lab4_event(i, status, hour, factor=1):
+    import json
+
+    return json.dumps(
+        {
+            "order_id": f"o{i:04d}",
+            "user_id": f"u{i % 50}",
+            "category": _LAB4_CATEGORIES[i % 6],
+            "status": status,
+            "amount": float((10 + (i * 7) % 90) * factor),
+            "updated_at": f"2026-12-09T{hour:02d}:{i // 60:02d}:{i % 60:02d}Z",
+        }
+    )
+
+
+def lab4_lines(n):
+    """Raw JSON lines of batch n (1, 2 or 3), as they would arrive from Kafka. Deterministic."""
+    if n == 1:
+        lines = [_lab4_event(i, "created", 9) for i in range(1, 901)]
+        lines += [_lab4_event(i, "created", 9) for i in range(1, 101)]  # 100 exact duplicates
+        bad = ['{"order_id": "o9001", "status": "created"', "garbage", '{"user_id": "u1", "amount": 5.0}'] * 5
+    elif n == 2:
+        lines = [_lab4_event(i, "paid", 10) for i in range(1, 401)]  # 400 orders get paid
+        lines += [_lab4_event(i, "created", 11) for i in range(901, 1201)]  # 300 new orders
+        lines += [_lab4_event(i, "created", 9) for i in range(1, 6)]  # 5 retransmitted old events
+        bad = ['{"order_id": "o9002", "amount": "N/A", "status": "paid", "updated_at": "2026-12-09T10:00:00Z"}'] * 5
+    elif n == 3:
+        lines = [_lab4_event(i, "paid", 12, factor=100) for i in range(401, 701)]  # amounts in cents: producer bug
+        lines += [_lab4_event(i, "created", 9) for i in range(6, 11)]  # 5 stale events for orders already paid
+        bad = []
+    else:
+        raise ValueError("batch must be 1, 2 or 3")
+    # Spread the malformed lines among the good ones, deterministically.
+    out = []
+    step = max(1, len(lines) // (len(bad) + 1))
+    for k, line in enumerate(lines):
+        out.append(line)
+        if bad and (k + 1) % step == 0:
+            out.append(bad.pop())
+    out.extend(bad)
+    return out
+
+
+def lab4_batch(spark, n):
+    """Batch n as a DataFrame with columns raw (the JSON line, untouched) and batch."""
+    rows = [(line, n) for line in lab4_lines(n)]
+    return spark.createDataFrame(rows, "raw string, batch int")
+
+
+# ---------------------------------------------------------------------------
+# Lab 5: serving (dashboard, API with a cache, alert consumer)
+# ---------------------------------------------------------------------------
+_lab5 = {"server": None}
+
+
+def _lab5_clicks(spark):
+    from pyspark.sql import functions as F
+    from pyspark.sql import types as T
+
+    schema = T.StructType(
+        [
+            T.StructField("event_id", T.StringType()),
+            T.StructField("event_time", T.TimestampType()),
+            T.StructField("user_id", T.StringType()),
+            T.StructField("session_id", T.StringType()),
+            T.StructField("event_type", T.StringType()),
+            T.StructField("product_id", T.StringType()),
+            T.StructField("category", T.StringType()),
+            T.StructField("country", T.StringType()),
+            T.StructField("amount", T.DoubleType()),
+        ]
+    )
+    raw = (
+        spark.readStream.format("kafka")
+        .option("kafka.bootstrap.servers", KAFKA)
+        .option("subscribe", "clicks")
+        .option("startingOffsets", "latest")
+        .load()
+    )
+    return (
+        raw.select(F.from_json(F.col("value").cast("string"), schema).alias("e"))
+        .select("e.*")
+        .filter(F.col("event_time").isNotNull())
+    )
+
+
+def lab5_start_kpi(spark):
+    """Streaming query: purchases per minute and category from Kafka into the Postgres table revenue_per_minute."""
+    import time
+
+    from pyspark.sql import functions as F
+
+    kpi = (
+        _lab5_clicks(spark)
+        .filter(F.col("event_type") == "purchase")
+        .withWatermark("event_time", "2 minutes")
+        .groupBy(F.window("event_time", "1 minute"), "category")
+        .agg(F.sum("amount").alias("revenue"), F.count("*").alias("orders"))
+    )
+    return (
+        kpi.writeStream.outputMode("update")
+        .trigger(processingTime="5 seconds")
+        .foreachBatch(upsert_revenue)
+        .option("checkpointLocation", f"{LAKE}/chk/lab5_kpi_{int(time.time())}")
+        .queryName("lab5_kpi")
+        .start()
+    )
+
+
+def lab5_start_alerts(spark):
+    """Streaming query: purchases above 1500 are published as JSON on the Kafka topic alerts."""
+    import time
+
+    from pyspark.sql import functions as F
+
+    high = _lab5_clicks(spark).filter((F.col("event_type") == "purchase") & (F.col("amount") > 1500))
+    out = high.select(
+        F.col("user_id").alias("key"),
+        F.to_json(F.struct("event_id", "event_time", "user_id", "category", "amount")).alias("value"),
+    )
+    return (
+        out.writeStream.format("kafka")
+        .option("kafka.bootstrap.servers", KAFKA)
+        .option("topic", "alerts")
+        .trigger(processingTime="5 seconds")
+        .option("checkpointLocation", f"{LAKE}/chk/lab5_alerts_{int(time.time())}")
+        .queryName("lab5_alerts")
+        .start()
+    )
+
+
+def lab5_serve(fn, port=8000):
+    """Serve fn(path, params) -> dict as JSON on http://localhost:8000 (a background thread of this notebook)."""
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from urllib.parse import parse_qs, urlparse
+
+    lab5_stop_api()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            url = urlparse(self.path)
+            try:
+                body, code = json.dumps(fn(url.path, {k: v[0] for k, v in parse_qs(url.query).items()})), 200
+            except Exception as e:  # the API must answer even when the handler is wrong
+                body, code = json.dumps({"error": f"{type(e).__name__}: {e}"}), 500
+            data = body.encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    _lab5["server"] = server
+    print(f"API on http://localhost:{port}")
+
+
+def lab5_stop_api():
+    if _lab5["server"] is not None:
+        _lab5["server"].shutdown()
+        _lab5["server"].server_close()
+        _lab5["server"] = None
+
+
+def lab5_consume(handle, seconds=60, from_offsets=None):
+    """Read the topic alerts for `seconds` and call handle(alert_dict) for each message.
+
+    By default it starts at the end of the topic (only new alerts). Pass the offsets returned by a
+    previous call to replay the same messages. Returns the start offsets (partition -> offset)."""
+    import json
+    import time
+
+    from confluent_kafka import Consumer, TopicPartition
+
+    consumer = Consumer({"bootstrap.servers": KAFKA, "group.id": f"lab5-{int(time.time() * 1000)}", "enable.auto.commit": False})
+    if from_offsets is None:
+        from_offsets = {p: consumer.get_watermark_offsets(TopicPartition("alerts", p))[1] for p in range(3)}
+    consumer.assign([TopicPartition("alerts", p, o) for p, o in from_offsets.items()])
+    end = time.time() + seconds
+    try:
+        while time.time() < end:
+            msg = consumer.poll(1.0)
+            if msg is None or msg.error():
+                continue
+            handle(json.loads(msg.value()))
+    finally:
+        consumer.close()
+    return from_offsets

@@ -185,13 +185,29 @@ Each session gives you one piece. You do not start from a blank page: you reuse 
 | Tue 8 Dec, session 3 | Choose your **main use case** (live dashboard, alerts, product API with a cache, search). Decide where each stage stores its data (lab 3 vocabulary) | A use case and a first list of stores, told to the teacher in class |
 | Wed 9 Dec, session 4 | Create the team repository (above). Bronze and Silver as Delta tables (lab 4) | A repository with your first Spark job |
 | Wed 9 Dec, session 5 | First consumers: dashboard, API with a cache, alert consumer (lab 5). The teacher gives the grading rubric and the milestones | Your use case has at least one consumer |
-| 10 - 20 Dec | Turn your notebook code into Spark scripts in `process/`. Draw the architecture | **M1, Sun 20 Dec**: 1-page architecture diagram in `docs/` + Bronze and Silver running from the repository |
-| 21 Dec - 9 Jan | Build and polish at least 3 consumers. Write the README | **M2, Sat 9 Jan**: at least 3 consumers working + a `README.md` that explains how to run everything |
+| 10 - 20 Dec | Turn your notebook code into Spark scripts in `process/`. Draw the architecture | **M1, Sun 20 Dec**: 1-page architecture diagram in `docs/` + Bronze and Silver running from the repository. Tag `m1-<team-name>` |
+| 21 Dec - 9 Jan | Build and polish at least 3 consumers. Write the README | **M2, Sat 9 Jan**: at least 3 consumers working + a `README.md` that explains how to run everything. Tag `m2-<team-name>` |
 | Wed 13 Jan, session 6 | Reliability: crash and recovery drill on your project, add monitoring. Project clinic (about 5 minutes per team) | A project you can kill, restart and show |
-| 14 - 18 Jan | Write the 2-page architecture document. Clean start test. Freeze | See **The freeze** below |
+| 14 - 18 Jan | Write the 2-page architecture document. Clean start test. Freeze | The tag `freeze-<team-name>`, see **The freeze** below |
 | Tue 19 Jan, session 7 | **Demo**: 10 minutes of demo + 5 minutes of questions | A live demo of the frozen version |
 
-M1 and M2 are checked from your repository and you get short written feedback. Use them to find problems early: do not wait for the freeze.
+M1 and M2 are **delivered by each team, in your repository, as you progress**: when a milestone is ready, tag it and push the tag (see "Delivering a milestone" below). The teacher checks it from the repository and gives short written feedback. Do not wait for the freeze to find problems.
+
+### Delivering a milestone
+Your team has a **team name** (the one you used for the quiz). In the tags below, write it in lowercase with dashes instead of spaces and no accents, for example `team-rocket`.
+
+| Delivery | Tag to push | Deadline |
+|---|---|---|
+| M1 | `m1-<team-name>` | Sun 20 Dec |
+| M2 | `m2-<team-name>` | Sat 9 Jan |
+| Freeze (final) | `freeze-<team-name>` | Mon 18 Jan, 23:59 |
+
+```
+git checkout main
+git pull
+git tag -a m1-team-rocket -m "M1"
+git push origin m1-team-rocket
+```
 
 ### What your project must show
 - A **stated use case**: who uses the result, how fresh it must be, and what the stakes are.
@@ -230,19 +246,19 @@ The teacher must be able to clone your repository, follow your README, and see i
 The project is the team part of the module; a separate individual in-person exam comes on Tue 19 Jan (afternoon). The final weights are confirmed in class. Your individual mark can differ from the team mark: the teacher reads the **git history** and a short **peer evaluation**. So every member commits their own work regularly, with a clear message.
 
 ### The freeze (Mon 18 Jan, 23:59)
-The freeze fixes the version that is graded and demonstrated. Before the deadline:
+The freeze fixes the version that is graded and demonstrated. The deadline is the end of Monday 18 January (midnight). Before it:
 1. The 2-page architecture document is in `docs/`.
 2. You tested from a clean start: `docker compose down -v`, then only what your README says.
-3. `main` contains the final version. Tag it and push the tag:
+3. `main` contains the final version. Tag it with `freeze-` followed by your team name, and push the tag:
    ```
    git checkout main
    git pull
-   git tag -a freeze -m "Final version"
-   git push origin freeze
+   git tag -a freeze-team-rocket -m "Final version"
+   git push origin freeze-team-rocket
    ```
-4. Check on GitHub that the tag `freeze` exists and points to the right commit.
+4. Check on GitHub that the tag exists and points to the right commit.
 
-After the deadline, do not move or delete the tag. The demo on Tue 19 Jan runs from the `freeze` tag (`git checkout freeze`): what is not in it does not exist for the grading.
+After the deadline, do not move or delete the tag. The demo on Tue 19 Jan runs from your `freeze-<team-name>` tag: what is not in it does not exist for the grading.
 
 ### Rules and tips
 - Commit small and often, from your own account. Do not share one account.

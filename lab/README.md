@@ -5,7 +5,7 @@ Students: see [PREREQUISITES.md](PREREQUISITES.md) (knowledge, laptop, setup ste
 
 In short:
 - Docker Desktop (WSL 2 backend on Windows), at least **6 GB RAM** allocated to Docker and about 5 GB of free disk.
-- Free ports on localhost: 5432, 8888, 4040, 29092.
+- Free ports on localhost: 5432, 8888, 4040, 29092, and from session 4: 3000 (Grafana), 6379 (Redis), 8000 (lab 5 API).
 
 ## Start
 ```
@@ -52,7 +52,7 @@ About 20 events per second on topic `clicks` (key = `user_id`): views, add-to-ca
 | Silver table is empty | The simulator is not running |
 
 ## Files
-- `docker-compose.yml`: Kafka (KRaft), Postgres, Spark + Jupyter, simulator (profile `sim`)
+- `docker-compose.yml`: Kafka (KRaft), Postgres, Redis, Grafana, Spark + Jupyter, simulator (profile `sim`)
 - `notebooks/`: the student notebook and helpers (mounted into Jupyter)
 - `tools/`: scripts that check your machine before class
 - Ports are bound to `127.0.0.1` only, and passwords are for the lab only.

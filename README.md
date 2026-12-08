@@ -85,12 +85,12 @@ The first start downloads about 4-5 GB: do it on a good connection, not in class
    docker compose up -d --build
    docker compose ps
    ```
-   `kafka`, `postgres` and `spark` should be `healthy`; `kafka-init` shows `exited (0)`, which is normal.
+   `kafka`, `postgres`, `redis` and `spark` should be `healthy` (`redis` and `grafana` arrive in session 4: run `docker compose up -d --build` again after `git pull`); `kafka-init` shows `exited (0)`, which is normal.
 6. **Open Jupyter**: http://localhost:8888/lab?token=efrei
    (if you see a login page, type `efrei` in the "Password or token" field)
 7. **Stop until class** to save battery: `docker compose stop`. Restart with `docker compose up -d`.
 
-Ports used on your machine: 5432 (Postgres), 8888 (Jupyter), 4040 (Spark UI), 29092 (Kafka). Close any program using them.
+Ports used on your machine: 5432 (Postgres), 8888 (Jupyter), 4040 (Spark UI), 29092 (Kafka), and from session 4: 3000 (Grafana), 6379 (Redis), 8000 (lab 5 API). Close any program using them.
 
 ## 3. During Lab 1
 1. In the `lab` folder, start the data simulator:
@@ -271,7 +271,7 @@ After the deadline, do not move or delete the tag. The demo on Tue 19 Jan runs f
 ```
 notes/                 short summary of each session
 lab/
-  docker-compose.yml   Kafka (KRaft), Postgres, Spark + Jupyter, simulator
+  docker-compose.yml   Kafka (KRaft), Postgres, Redis, Grafana, Spark + Jupyter, simulator
   notebooks/           lab1_student.ipynb and helper functions
   simulator/           clickstream generator (duplicates, late and malformed events on purpose)
   spark/               Spark + Delta + Kafka image

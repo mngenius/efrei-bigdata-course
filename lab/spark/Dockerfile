@@ -20,4 +20,4 @@ RUN mkdir -p /data && chown ${NB_UID}:${NB_GID} /data
 ENV PYTHONPATH=/usr/local/spark/python:/usr/local/spark/python/lib/py4j-0.10.9.7-src.zip
 
 USER ${NB_UID}
-RUN pip install --no-cache-dir psycopg2-binary==2.9.10
+RUN pip install --no-cache-dir psycopg2-binary==2.9.10 redis==5.0.8 confluent-kafka==2.5.3

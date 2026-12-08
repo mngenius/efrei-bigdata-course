@@ -53,7 +53,7 @@ If your laptop does not meet this, tell the teacher **before** the class: you wi
 7. **Stop to save battery** until class: `docker compose stop`. Restart with `docker compose up -d`.
 
 ## 4. Free ports
-5432 (Postgres), 8888 (Jupyter), 4040 (Spark UI), 29092 (Kafka). If one is taken by another program, close it, or tell the teacher.
+5432 (Postgres), 8888 (Jupyter), 4040 (Spark UI), 29092 (Kafka), 3000 (Grafana), 6379 (Redis), 8000 (lab 5 API). If one is taken by another program, close it, or tell the teacher.
 
 ## 5. Bring to class
 - Laptop, charger, and the lab folder already built (step 5 done).

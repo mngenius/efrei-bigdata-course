@@ -15,7 +15,7 @@ You will run a complete local pipeline: **simulator -> Kafka -> Spark Structured
 | 7 | Tue 19 Jan AM | Project demos | Present and defend your architecture |
 | 8 | Tue 19 Jan PM | Individual exam | In person |
 
-Evaluation: a team project (architecture, pipeline, consumers, reliability, demo) and an individual in-person exam. The weights will be confirmed in class.
+Evaluation: a team project (architecture, pipeline, consumers, reliability, demo) and an individual in-person exam. The weights will be confirmed in class. Project steps and deadlines: [section 6](#6-team-project-steps-and-deadlines).
 
 After each session, a short summary is added to [notes/](notes/): [session 1](notes/session1.md), [session 2](notes/session2.md).
 
@@ -157,6 +157,99 @@ When the teacher announces an update (for example before session 2):
 | Query fails after a restart | Use `reset_lab(spark)` and re-run from step 1 |
 
 More detail: [lab/PREREQUISITES.md](lab/PREREQUISITES.md) and [lab/README.md](lab/README.md).
+
+## 6. Team project (steps and deadlines)
+One project per team (3-4 people). You build a real-time e-commerce pipeline on the lab stack:
+**simulator -> Kafka -> Spark Structured Streaming -> storage (Delta) -> at least 3 consumers**.
+
+### Where your project lives
+Your team has **its own Git repository** (GitHub, one per team). It is separate from this course repository, which you only use for the labs and the notes. The teaching repository of the teacher is private: you never need it.
+
+1. One member creates an empty repository (private is fine) and gives write access to every team member. Add the teacher (`mngenius`) as a collaborator.
+2. Everybody clones it.
+3. Copy the **`lab/` folder** of this course repository into it (docker-compose, simulator, Spark image, Postgres). Your project then starts on its own with `docker compose up -d`, without this repository.
+   ```
+   # Windows PowerShell, from the folder that contains both repositories
+   Copy-Item efrei-bigdata-course\lab my-team-repo\lab -Recurse
+
+   # macOS / Linux
+   cp -r efrei-bigdata-course/lab my-team-repo/lab
+   ```
+4. Commit and push. From now on, your code and your documents live in the team repository.
+
+### How the project grows, step by step
+Each session gives you one piece. You do not start from a blank page: you reuse your lab notebooks and turn them into jobs that run on their own.
+
+| When | Step | What you have at the end |
+|---|---|---|
+| Tue 8 Dec, session 3 | Choose your **main use case** (live dashboard, alerts, product API with a cache, search). Decide where each stage stores its data (lab 3 vocabulary) | A use case and a first list of stores, told to the teacher in class |
+| Wed 9 Dec, session 4 | Create the team repository (above). Bronze and Silver as Delta tables (lab 4) | A repository with your first Spark job |
+| Wed 9 Dec, session 5 | First consumers: dashboard, API with a cache, alert consumer (lab 5). The teacher gives the grading rubric and the milestones | Your use case has at least one consumer |
+| 10 - 20 Dec | Turn your notebook code into Spark scripts in `process/`. Draw the architecture | **M1, Sun 20 Dec**: 1-page architecture diagram in `docs/` + Bronze and Silver running from the repository |
+| 21 Dec - 9 Jan | Build and polish at least 3 consumers. Write the README | **M2, Sat 9 Jan**: at least 3 consumers working + a `README.md` that explains how to run everything |
+| Wed 13 Jan, session 6 | Reliability: crash and recovery drill on your project, add monitoring. Project clinic (about 5 minutes per team) | A project you can kill, restart and show |
+| 14 - 18 Jan | Write the 2-page architecture document. Clean start test. Freeze | See **The freeze** below |
+| Tue 19 Jan, session 7 | **Demo**: 10 minutes of demo + 5 minutes of questions | A live demo of the frozen version |
+
+M1 and M2 are checked from your repository and you get short written feedback. Use them to find problems early: do not wait for the freeze.
+
+### What your project must show
+- A **stated use case**: who uses the result, how fresh it must be, and what the stakes are.
+- **Storage choices that you can justify**: which store for each stage, which format (Parquet or Delta, not JSON), how the data is partitioned, how long it is kept, and how you avoid small files.
+- **Late and duplicate events handled on purpose**: your watermark delay and your dedup key, with the reason for your choice.
+- **Reliability**: you can kill and restart the streaming job without losing or duplicating results (checkpoint, idempotent sink). You can show it.
+- **At least 3 consumers** of your data. Examples: a dashboard, a SQL view, an API with a cache, an alert consumer on a Kafka topic.
+- **Monitoring**: how you see lag, batch duration and state size (Spark UI, logs or a small dashboard).
+
+### Suggested repository layout
+```
+README.md        what it is, how to start it, how to run the demo
+docs/            architecture diagram (M1) and the 2-page architecture document (freeze)
+lab/             copied from the course repository: docker-compose.yml, simulator, spark, postgres
+process/         Spark jobs (Bronze, Silver, Gold)
+serve/           consumers: dashboard, API, alerts
+```
+The teacher must be able to clone your repository, follow your README, and see it work on a laptop (Docker only, nothing else to install).
+
+### The 2-page architecture document (freeze)
+1. The use case and the guarantees you chose (latency, freshness, at-least-once or exactly-once).
+2. A diagram of the whole pipeline.
+3. Your choices and why: stores, formats, partitioning, retention, watermark delay, output modes.
+4. How you handle failures: restart, duplicates, late data, bad messages.
+5. What you would change at 100 times the volume.
+
+### How it is assessed
+| Criterion | Weight |
+|---|---|
+| Architecture and choices | 25% |
+| Pipeline correctness | 25% |
+| Consumers | 20% |
+| Reliability and monitoring | 15% |
+| Demo and documentation | 15% |
+
+The project is the team part of the module; a separate individual in-person exam comes on Tue 19 Jan (afternoon). The final weights are confirmed in class. Your individual mark can differ from the team mark: the teacher reads the **git history** and a short **peer evaluation**. So every member commits their own work regularly, with a clear message.
+
+### The freeze (Mon 18 Jan, 23:59)
+The freeze fixes the version that is graded and demonstrated. Before the deadline:
+1. The 2-page architecture document is in `docs/`.
+2. You tested from a clean start: `docker compose down -v`, then only what your README says.
+3. `main` contains the final version. Tag it and push the tag:
+   ```
+   git checkout main
+   git pull
+   git tag -a freeze -m "Final version"
+   git push origin freeze
+   ```
+4. Check on GitHub that the tag `freeze` exists and points to the right commit.
+
+After the deadline, do not move or delete the tag. The demo on Tue 19 Jan runs from the `freeze` tag (`git checkout freeze`): what is not in it does not exist for the grading.
+
+### Rules and tips
+- Commit small and often, from your own account. Do not share one account.
+- Never commit passwords or tokens other than the local lab ones.
+- Work on a branch and merge into `main`, so that `main` always runs.
+- Test from a clean start (`docker compose down -v`, then follow your README) before M1, M2 and the freeze.
+- Stuck? Ask in class, or on the office hour announced by the teacher.
 
 ## Repository layout
 ```

@@ -33,7 +33,7 @@ else
   check "Docker CLI" 0 "not found" "Install Docker Desktop, then restart this terminal"
 fi
 
-for port in 5432 8888 4040 29092; do
+for port in 5432 8888 4040 29092 3000 6379 8000; do
   if (command -v lsof >/dev/null 2>&1 && lsof -iTCP:$port -sTCP:LISTEN >/dev/null 2>&1) \
      || (command -v ss >/dev/null 2>&1 && ss -ltn "sport = :$port" 2>/dev/null | grep -q LISTEN); then
     check "Port $port" 0 "in use" "Close the program using it, or stop the lab if it is already running"
